@@ -41,7 +41,8 @@ inline void *arena_push_bytes_no_zero(Arena *arena, usize size, usize align)
     ASSERT(start <= arena->size && size <= arena->size - start);
 
     arena->used = start + size;
-    arena->peak = MAX(arena->peak, arena->used);
+    if (arena->used > arena->peak)
+        arena->peak = arena->used;
     void *result = arena->base + start;
 
     return result;

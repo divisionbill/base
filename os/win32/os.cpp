@@ -93,7 +93,7 @@ void os_sleep_us(u64 duration_us)
     else
     {
         u64 ms = (duration_us + 999) / 1000;
-        Sleep((DWORD)MIN(ms, (u64)0xFFFFFFFEu));
+        Sleep((DWORD)(ms < 0xFFFFFFFEu ? ms : 0xFFFFFFFEu));
     }
 }
 
@@ -154,7 +154,8 @@ void os_random(void *out, usize size)
     usize done = 0;
     while (done < size)
     {
-        ULONG   chunk = (ULONG)MIN(size - done, (usize)0x7FFFFFFF);
+        usize   left = size - done;
+        ULONG   chunk = (ULONG)(left < 0x7FFFFFFFu ? left : 0x7FFFFFFFu);
         BOOLEAN filled = os_win32.gen_random(at + done, chunk);
         ASSERT(filled);
         done += chunk;
@@ -200,7 +201,8 @@ b32 os_read_file(Arena *arena, const char *path, Str *out)
         while (done < size)
         {
             DWORD got = 0;
-            DWORD chunk = (DWORD)MIN(size - done, (usize)0x40000000);
+            usize left = size - done;
+            DWORD chunk = (DWORD)(left < 0x40000000u ? left : 0x40000000u);
             if (!ReadFile(file, data + done, chunk, &got, 0) || got == 0)
                 break;
             done += got;
@@ -240,7 +242,8 @@ b32 os_write_file(const char *path, const void *data, usize size)
     while (done < size)
     {
         DWORD wrote = 0;
-        DWORD chunk = (DWORD)MIN(size - done, (usize)0x40000000);
+        usize left = size - done;
+        DWORD chunk = (DWORD)(left < 0x40000000u ? left : 0x40000000u);
         if (!WriteFile(file, at + done, chunk, &wrote, 0) || wrote == 0)
             break;
         done += wrote;

@@ -71,7 +71,7 @@ inline b32 str_ends_with(Str str, Str suffix)
 // The first `count` bytes, or all of it.
 inline Str str_take(Str str, usize count)
 {
-    Str result = str_make(str.data, MIN(count, str.size));
+    Str result = str_make(str.data, count < str.size ? count : str.size);
 
     return result;
 }
@@ -79,7 +79,7 @@ inline Str str_take(Str str, usize count)
 // Without the first `count` bytes, or empty.
 inline Str str_skip(Str str, usize count)
 {
-    usize skip = MIN(count, str.size);
+    usize skip = count < str.size ? count : str.size;
     Str   result = str_make(str.data + skip, str.size - skip);
 
     return result;

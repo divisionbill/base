@@ -93,7 +93,12 @@ if wanted godot; then
         g++ $FLAGS -std=c++17 \
             -isystem "$GODOT_CPP/include" -isystem "$GODOT_CPP/gdextension" -isystem "$GODOT_CPP_GEN" \
             -x c++ -fsyntax-only godot/convert.h
-        echo "godot: convert.h ok"
+        for standard in c++17 c++20; do
+            g++ $FLAGS -std=$standard \
+                -isystem "$GODOT_CPP/include" -isystem "$GODOT_CPP/gdextension" -isystem "$GODOT_CPP_GEN" \
+                -fsyntax-only tests/godot_test.cpp
+        done
+        echo "godot: convert.h and the library inside a GDExtension ok"
     else
         echo "skipped godot: set GODOT_CPP and GODOT_CPP_GEN"
     fi

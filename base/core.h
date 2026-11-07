@@ -30,6 +30,10 @@ typedef uintptr_t uptr;  // an address as a number
 
 // Spelled exactly as <sys/param.h> spells them, so including it after this
 // is not a redefinition. Macros: each argument may be evaluated twice.
+//
+// For a project's code only: the library itself never uses them. godot-cpp
+// #undefs all three and declares its own (templates in namespace godot), so
+// in a GDExtension they are Godot's once its headers are in.
 // clang-format off
 #ifndef MIN
 #define MIN(a,b) (((a)<(b))?(a):(b))
