@@ -6,8 +6,13 @@
 #include "base/arena.h"
 #include "base/str.h"
 #include "base/args.h"
+#include "base/math.h"
+#include "base/rng.h"
 
 #include "tests/test.h"
+
+// What test_math's float sequence hashes to, the same on every target.
+#define MATH_TEST_BITS 0xb33deeb3e229f3feull
 
 u64 second_unit_hash(void); // tests/second.cpp
 
@@ -153,6 +158,97 @@ static void test_args(void)
     CHECK(arg_flag(argc, argv, "--verbose") && !arg_flag(argc, argv, "--quiet"));
 }
 
+static b32 near(f32 a, f32 b)
+{
+    b32 result = fabsf(a - b) < 1e-5f;
+
+    return result;
+}
+
+static void test_math(void)
+{
+    CHECK(lerpf(2, 4, 0.25f) == 2.5f);
+    CHECK(clampf(-1, 0, 1) == 0 && clampf(0.5f, 0, 1) == 0.5f && clampf(3, 0, 1) == 1);
+    CHECK(minf(1, 2) == 1 && maxf(1, 2) == 2);
+    CHECK(near(deg_to_rad(180), PI32) && near(rad_to_deg(PI32 / 2), 90));
+    CHECK(damp(10, 0) == 0 && near(damp(1, 1), 1 - expf(-1)));
+    // Two frames at 30 fps cover what one at 15 fps does.
+    f32 half = damp(5, 1.0f / 30);
+    CHECK(near(1 - (1 - half) * (1 - half), damp(5, 1.0f / 15)));
+    // The short way around: from just below a full turn to just above zero.
+    CHECK(near(lerp_angle(TAU32 - 0.1f, 0.1f, 0.5f), TAU32));
+    CHECK(near(lerp_angle(0, 1, 0.5f), 0.5f));
+
+    v3 a = V3(1, 2, 3);
+    v3 b = { 4, 5, 6 };
+    CHECK(near((a + b).x, 5) && near((b - a).z, 3) && near((-a).y, -2));
+    CHECK(near((a * 2).z, 6) && near((2 * a).z, 6) && near((b / 2).x, 2));
+    v3 c = a;
+    c += b;
+    c -= a;
+    c *= 2;
+    c /= 4;
+    CHECK(near(c.x, 2) && near(c.y, 2.5f) && near(c.z, 3));
+
+    CHECK(near(dot(a, b), 32) && near(dot(V2(1, 0), V2(0, 1)), 0) && near(dot(V4(1, 1, 1, 1), V4(1, 2, 3, 4)), 10));
+    v3 x = cross(V3(1, 0, 0), V3(0, 1, 0));
+    CHECK(near(x.x, 0) && near(x.y, 0) && near(x.z, 1));
+    CHECK(near(length(V2(3, 4)), 5) && near(length_squared(V2(3, 4)), 25));
+    CHECK(near(distance(V3(1, 1, 1), V3(1, 4, 5)), 5));
+    CHECK(near(lerp(V2(0, 0), V2(10, 20), 0.5f).y, 10));
+
+    v3 unit = normalize_or(V3(0, 3, 4), V3(0, 0, 1));
+    CHECK(near(length(unit), 1) && near(unit.y, 0.6f));
+    v3 none = normalize_or(V3(0, 0, 0), V3(0, 0, 1));
+    CHECK(none.z == 1);
+    CHECK(near(length(limit_length(V3(0, 3, 4), 2)), 2) && near(limit_length(V2(1, 0), 2).x, 1));
+
+    // The same bits on every target: sums, products, quotients and square
+    // roots, the operations IEEE rounds exactly. Fails on 32-bit Windows
+    // without SSE (x87 keeps extra precision between steps) and wherever
+    // multiply-adds get fused (-march=native without -ffp-contract=off).
+    v3  p = V3(0.1f, 0.2f, 0.3f);
+    v3  q = V3(1.7f, -2.3f, 0.9f);
+    u64 bits = 0;
+    for (u32 i = 0; i < 1000; ++i)
+    {
+        p = normalize_or(p + q * 0.37f, q) * 1.0001f + cross(p, q) / 3.0f;
+        q = q * 0.999f - p * 0.013f;
+        bits = bits * 31 + hash_bytes(&p, sizeof(p));
+    }
+    CHECK(bits == MATH_TEST_BITS);
+}
+
+static void test_rng(void)
+{
+    // iso's numbers for seed 42, worked out apart from this code.
+    Rng rng = rng_make(42);
+    CHECK(rng_u32(&rng) == 0x75830bbdu && rng_u32(&rng) == 0x0e6dfdb2u);
+    CHECK(rng_u32(&rng) == 0xce19afdfu && rng_u32(&rng) == 0xd8cfe2c3u);
+
+    Rng a = rng_make(7);
+    Rng b = rng_make(7);
+    b32 same = 1;
+    u32 counts[5] = {};
+    for (u32 i = 0; i < 5000; ++i)
+    {
+        f32 f = rng_f32(&a);
+        same = same && f == rng_f32(&b);
+        CHECK(f >= 0 && f < 1);
+        f32 r = rng_range(&a, -2, 3);
+        rng_range(&b, -2, 3);
+        CHECK(r >= -2 && r < 3);
+        u32 below = rng_below(&a, 5);
+        rng_below(&b, 5);
+        CHECK(below < 5);
+        counts[below % 5] += 1;
+    }
+    CHECK(same);
+    for (u32 i = 0; i < 5; ++i)
+        CHECK(counts[i] > 800 && counts[i] < 1200);
+    CHECK(rng_below(&a, 1) == 0);
+}
+
 int main(void)
 {
     test_core();
@@ -160,6 +256,8 @@ int main(void)
     test_array();
     test_str();
     test_args();
+    test_math();
+    test_rng();
 
     int result = test_report("base_test");
 

@@ -5,6 +5,8 @@
 #include "base/arena.h"
 #include "base/str.h"
 #include "base/args.h"
+#include "base/math.h"
+#include "base/rng.h"
 
 u64 second_unit_hash(void);
 

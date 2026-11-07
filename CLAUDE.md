@@ -15,6 +15,9 @@ base/           pure code, no OS
   arena.h         Arena, arena_push<T>, ArenaMark, arena_sub, Array<T>
   str.h           Str (pointer + size, not owned): compare, slice, cut, trim, copy and printf into an arena
   args.h          "--name value" and "--flag" command lines
+  math.h          v2/v3/v4 with operators, dot/cross/length/lerp/normalize_or/limit_length;
+                  lerpf, clampf, minf, maxf, damp, lerp_angle, deg_to_rad; PI32, TAU32
+  rng.h           Rng: deterministic random numbers (PCG32) for content, replays, simulations
 os/             what a program asks of the system (os_*)
   os.h            clock, sleep, log, random, memory, files, data folder, dynamic libraries
   linux/os.cpp    the Linux backend
@@ -22,6 +25,8 @@ os/             what a program asks of the system (os_*)
 win32/mod/      mods inside a 32-bit Windows program (mod_*): mod_hook (a function
                 jumps to ours, the original stays callable), mod_patch (bytes),
                 proxy_dinput8.cpp (the DLL a game loads, standing in for dinput8.dll)
+godot/          for GDExtensions, needs godot-cpp's headers
+  convert.h       to_v3/to_vector3 (and v2, v4): the library's vectors <-> Godot's
 tests/          base_test, os_test, mod_test; build.sh builds and runs them on every target
 ```
 
@@ -30,8 +35,11 @@ Each folder is a layer with its own prefix on what it defines (`arena_`,
 
 ## Using it in a project
 
-Point the compiler at this folder (`-I ~/workspace/base`, or a git submodule
-at `third/base` with `-I third/base`) and include by layer:
+Point the compiler at this folder and include by layer. A project that is
+shipped or built elsewhere keeps a copy inside its own repository, at
+`third/base` with `-I third/base`: arcade's `update_base.sh` copies a commit
+of the library there and records it in `third/base/COMMIT` (a submodule
+would be left out of `git archive`). The copy is never edited in place.
 
 ```cpp
 #include "base/core.h"
@@ -52,6 +60,11 @@ units, so this works in unity builds (one `main.cpp` that includes
 everything) and in CMake/SCons builds (godot-cpp) alike. A backend `.cpp` is
 compiled once: included by the unity build, or listed as a source file.
 
+A Godot extension keeps its game code on the library's vectors and converts
+explicitly where it talks to Godot (`godot/convert.h`): the conversions mark
+the boundary and cost nothing. Code that is all about Godot's renderer may
+use Godot's types throughout instead.
+
 Memory: a program gets its memory up front (`os_arena(MB(64))`, a static
 array, or what a host gives it) and hands arenas down. Nothing in base calls
 malloc.
@@ -70,6 +83,13 @@ malloc.
   an assert, not a return value to check.
 - **Warnings are errors** under `-Wall -Wextra -Wpedantic -Wconversion
   -Wsign-conversion -Wshadow -Wformat=2 -Wmissing-declarations`.
+- **Floats give the same bits everywhere**, with these flags in every
+  project: `-ffp-contract=off` always (no fused multiply-adds, which
+  `-march=native` would bring), `-msse2 -mfpmath=sse` for 32-bit Windows
+  (the x87 unit rounds differently), and never `-ffast-math`. A simulation
+  that replays or rolls back across Linux and Windows depends on it. The C
+  library's `sinf`, `expf`... may still differ in the last bit: see
+  base/math.h.
 - `./build.sh` passes on every target before a change is done.
 
 ## Style (the same in every project)
@@ -82,6 +102,9 @@ macros. Copy it into each project.
 - **Names:** `snake_case` functions and variables, prefixed by their layer
   or module (`arena_push`, `os_now_us`, `usf4_root`); `PascalCase` types;
   `UPPER_CASE` macros and constants. No `typedef struct`: C++ names structs.
+  Math is the exception: vector types are lowercase like `u32` (`v2`, `v3`,
+  `v4`), and vector functions are unprefixed overloads (`dot`, `length`);
+  scalar ones end in `f` (`lerpf`, `clampf`).
 - **Functions:** a function that computes a value puts it in `result` and
   returns it once at the end, after a blank line. Early returns are for
   bailing out at the top (`if (!file) return;`).
@@ -120,6 +143,10 @@ What we look for when deciding: something belongs here when more than one
 project needs it and it has nothing of any one project in it; a small,
 general API beats one shaped around today's caller. Once agreed, it goes in
 the right layer with checks in `tests/`, and `./build.sh` passes on every
-target. Bigger, optional pieces get their own folder (planned: `math/`
-vectors with operators, `net/` sockets, `godot/` the shell that forwards a
-Godot node's callbacks to plain game functions).
+target. Bigger, optional pieces get their own folder.
+
+Considered and left out, until a second project needs them: `net/` (sockets;
+arcade's `src/net` is the starting point), matrices and quaternions, noise,
+and a Godot shell (the node that forwards Godot's callbacks to plain game
+functions: iso and shooter each have their own, and too little of it is
+the same).

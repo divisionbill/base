@@ -5,14 +5,20 @@
 #
 #   ./build.sh          every target that has a compiler here
 #   ./build.sh linux    one: linux (C++17, sanitizers), linux20 (C++20), win32 (i686), win64 (x86_64)
+#
+# godot/ needs godot-cpp's headers: GODOT_CPP=<a godot-cpp checkout> and
+# GODOT_CPP_GEN=<its generated include folder> (a project's build/godot-cpp/gen/include)
+# check it against them; without them it is skipped.
 set -e
 cd "$(dirname "$0")"
 mkdir -p build
 
 # The strictest flags any project builds with. No exceptions, no RTTI: the
 # library must fit in a godot-cpp extension and a mod DLL.
+# -ffp-contract=off (and SSE on 32-bit Windows, below): floats give the same
+# bits on every target, see base/math.h.
 FLAGS="-g -Wall -Wextra -Wpedantic -Werror -Wconversion -Wsign-conversion -Wshadow -Wformat=2
-       -Wmissing-declarations -fno-exceptions -fno-rtti -I."
+       -Wmissing-declarations -fno-exceptions -fno-rtti -ffp-contract=off -I."
 ONLY="$*"
 
 wanted() {
@@ -70,7 +76,7 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
 
 target linux   g++                    c++17 ""   "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer"
 target linux20 g++                    c++20 ""   "-O2"
-target win32   i686-w64-mingw32-g++   c++17 wine "-O2 -static" mod
+target win32   i686-w64-mingw32-g++   c++17 wine "-O2 -static -msse2 -mfpmath=sse" mod
 target win64   x86_64-w64-mingw32-g++ c++17 wine "-O2 -static"
 
 # win32/mod is 32-bit only for now: a 64-bit build must refuse it.
@@ -78,5 +84,17 @@ if wanted win64 && command -v x86_64-w64-mingw32-g++ >/dev/null; then
     if x86_64-w64-mingw32-g++ $FLAGS -std=c++17 -x c++ -fsyntax-only win32/mod/mod.h 2>/dev/null; then
         echo "win64: win32/mod/mod.h compiled in a 64-bit build"
         exit 1
+    fi
+fi
+
+# godot/convert.h, against a real godot-cpp.
+if wanted godot; then
+    if [ -n "$GODOT_CPP" ] && [ -n "$GODOT_CPP_GEN" ]; then
+        g++ $FLAGS -std=c++17 \
+            -isystem "$GODOT_CPP/include" -isystem "$GODOT_CPP/gdextension" -isystem "$GODOT_CPP_GEN" \
+            -x c++ -fsyntax-only godot/convert.h
+        echo "godot: convert.h ok"
+    else
+        echo "skipped godot: set GODOT_CPP and GODOT_CPP_GEN"
     fi
 fi
