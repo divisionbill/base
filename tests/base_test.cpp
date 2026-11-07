@@ -86,7 +86,7 @@ static void test_array(void)
     static u8 memory[1024];
     Arena     arena = arena_make(memory, sizeof(memory));
 
-    Array<u32> numbers = array_make<u32>(&arena, 8);
+    FixedArray<u32> numbers = array_make<u32>(&arena, 8);
     CHECK(numbers.count == 0 && numbers.capacity == 8);
     for (u32 i = 0; i < 8; ++i)
         array_push(&numbers, i * 2);
@@ -101,11 +101,11 @@ static void test_array(void)
     CHECK(numbers.count == 7 && numbers[1] == 14);
 
     array_clear(&numbers);
-    TestPoint       *slot = nullptr;
-    Array<TestPoint> points = array_make<TestPoint>(&arena, 2);
+    TestPoint            *slot = nullptr;
+    FixedArray<TestPoint> points = array_make<TestPoint>(&arena, 2);
     slot = array_push(&points);
     CHECK(slot->x == 0 && points.count == 1);
-    const Array<TestPoint> &view = points;
+    const FixedArray<TestPoint> &view = points;
     CHECK(view[0].y == 0);
 }
 

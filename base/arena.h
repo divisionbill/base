@@ -114,11 +114,11 @@ inline void arena_restore(ArenaMark mark)
     mark.arena->used = mark.used;
 }
 
-// Array<T>: a fixed capacity, its storage from an arena. It never grows:
+// FixedArray<T>: a fixed capacity, its storage from an arena. It never grows:
 // pushing past `capacity` asserts. Walk it with `for (T &x : array)` or
 // `array[i]` (checked).
 template <typename T>
-struct Array
+struct FixedArray
 {
     T  *data;
     u32 count;
@@ -138,9 +138,9 @@ struct Array
 };
 
 template <typename T>
-inline Array<T> array_make(Arena *arena, u32 capacity)
+inline FixedArray<T> array_make(Arena *arena, u32 capacity)
 {
-    Array<T> result = {};
+    FixedArray<T> result = {};
     result.data = arena_push<T>(arena, capacity);
     result.capacity = capacity;
 
@@ -149,7 +149,7 @@ inline Array<T> array_make(Arena *arena, u32 capacity)
 
 // A zeroed slot at the end.
 template <typename T>
-inline T *array_push(Array<T> *array)
+inline T *array_push(FixedArray<T> *array)
 {
     ASSERT(array->count < array->capacity);
     T *result = &array->data[array->count++];
@@ -159,7 +159,7 @@ inline T *array_push(Array<T> *array)
 }
 
 template <typename T>
-inline T *array_push(Array<T> *array, const T &value)
+inline T *array_push(FixedArray<T> *array, const T &value)
 {
     ASSERT(array->count < array->capacity);
     T *result = &array->data[array->count++];
@@ -170,38 +170,38 @@ inline T *array_push(Array<T> *array, const T &value)
 
 // The last element moves into the hole: order is not kept.
 template <typename T>
-inline void array_remove_swap(Array<T> *array, u32 index)
+inline void array_remove_swap(FixedArray<T> *array, u32 index)
 {
     ASSERT(index < array->count);
     array->data[index] = array->data[--array->count];
 }
 
 template <typename T>
-inline void array_clear(Array<T> *array)
+inline void array_clear(FixedArray<T> *array)
 {
     array->count = 0;
 }
 
 template <typename T>
-inline T *begin(Array<T> &array)
+inline T *begin(FixedArray<T> &array)
 {
     return array.data;
 }
 
 template <typename T>
-inline T *end(Array<T> &array)
+inline T *end(FixedArray<T> &array)
 {
     return array.data + array.count;
 }
 
 template <typename T>
-inline const T *begin(const Array<T> &array)
+inline const T *begin(const FixedArray<T> &array)
 {
     return array.data;
 }
 
 template <typename T>
-inline const T *end(const Array<T> &array)
+inline const T *end(const FixedArray<T> &array)
 {
     return array.data + array.count;
 }

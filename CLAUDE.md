@@ -13,7 +13,7 @@ arena, strings or OS calls.** When something general is missing, read
 base/           pure code, no OS
   core.h          u8..u64, s8..s64, f32/f64, b32, usize, uptr; KB/MB/GB; ARRAY_COUNT;
                   MIN/MAX/CLAMP; UNUSED; ASSERT; align_up; hash_bytes; BASE_FORMAT
-  arena.h         Arena, arena_push<T>, ArenaMark, arena_sub, Array<T>
+  arena.h         Arena, arena_push<T>, ArenaMark, arena_sub, FixedArray<T>
   str.h           Str (pointer + size, not owned): compare, slice, cut, trim, copy and printf into an arena
   args.h          "--name value" and "--flag" command lines
   math.h          v2/v3/v4 with operators, dot/cross/length/lerp/normalize_or/limit_length;
@@ -81,7 +81,7 @@ malloc.
 - **No exceptions, no RTTI, no STL containers, no global constructors**, no
   namespaces. `<type_traits>` for compile-time checks is fine.
 - **Templates and operators where they earn their place**: typed pushes
-  (`arena_push<T>`), `Array<T>`, `Str ==`. Not class hierarchies.
+  (`arena_push<T>`), `FixedArray<T>`, `Str ==`. Not class hierarchies.
 - **Asserts stay in release builds.** A failed ASSERT logs file, line and
   condition through `base_assert_log`, then traps. Running out of an arena is
   an assert, not a return value to check.
