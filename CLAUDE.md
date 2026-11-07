@@ -1,7 +1,8 @@
 # base
 
 The C++ foundation every one of my C/C++ projects is built on: games, mods
-(DLLs inside someone else's game), libraries, tools, and Godot extensions. It
+and reverse-engineering tools (DLLs inside someone else's program),
+libraries, tools, and Godot extensions. It
 is reviewed and tested. **A project uses it; it does not write its own types,
 arena, strings or OS calls.** When something general is missing, read
 "Changing the library" below: ask first, never just add it.
@@ -22,12 +23,14 @@ os/             what a program asks of the system (os_*)
   os.h            clock, sleep, log, random, memory, files, data folder, dynamic libraries
   linux/os.cpp    the Linux backend
   win32/os.cpp    the Windows backend
-win32/mod/      mods inside a 32-bit Windows program (mod_*): mod_hook (a function
-                jumps to ours, the original stays callable), mod_patch (bytes),
-                proxy_dinput8.cpp (the DLL a game loads, standing in for dinput8.dll)
+hook/           changing a program from inside it (hook_*): mods, reverse engineering
+  hook.h          hook_function (a function jumps to ours, the original stays callable),
+                  hook_bytes (patching bytes, checked against what the build has)
+  win32/hook.cpp  the Windows backend, 32-bit programs for now
+  win32/proxy_dinput8.cpp  the DLL a program loads, standing in for dinput8.dll
 godot/          for GDExtensions, needs godot-cpp's headers
   convert.h       to_v3/to_vector3 (and v2, v4): the library's vectors <-> Godot's
-tests/          base_test, os_test, mod_test; build.sh builds and runs them on every target
+tests/          base_test, os_test, hook_test; build.sh builds and runs them on every target
 ```
 
 Each folder is a layer with its own prefix on what it defines (`arena_`,
@@ -50,10 +53,11 @@ would be left out of `git archive`). The copy is never edited in place.
 #include "os/linux/os.cpp"   // exactly one backend, once per program
 ```
 
-A mod DLL for a 32-bit Windows game adds `win32/mod/mod.h`, and once
-`os/win32/os.cpp`, `win32/mod/mod.cpp` and the proxy for the DLL the game
-loads (`win32/mod/proxy_dinput8.cpp`). Build it with i686 MinGW, `-shared
--static -Wl,--kill-at`. Its own `DllMain` installs the hooks.
+A DLL that lives in a 32-bit Windows program (a mod, a reverse-engineering
+tool) adds `hook/hook.h`, and once `os/win32/os.cpp`, `hook/win32/hook.cpp`
+and the proxy for the DLL the program loads (`hook/win32/proxy_dinput8.cpp`).
+Build it with i686 MinGW, `-shared -static -Wl,--kill-at`. Its own `DllMain`
+installs the hooks.
 
 Headers are all `inline`: they can be included in any number of translation
 units, so this works in unity builds (one `main.cpp` that includes
@@ -117,8 +121,9 @@ macros. Copy it into each project.
   short trailing comments on fields. They do not narrate the code.
 - **Headers** are guarded with `#ifndef LAYER_NAME_H`, include exactly what
   they use, and compile on their own.
-- **Platform code** lives under `os/<platform>/`, or in `win32/` for what only
-  Windows has, and nowhere else. A backend's own internal names carry its
+- **Platform code** lives in a layer's `<platform>/` folder (`os/linux/`,
+  `hook/win32/`), and nowhere else; the layer's header is the same for
+  every platform. A backend's own internal names carry its
   folder (`os_win32_wide`, `os_linux_is_folder`), so they never meet a
   project's platform code.
 

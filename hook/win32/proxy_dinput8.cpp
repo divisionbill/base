@@ -1,10 +1,10 @@
-// Stands in for dinput8.dll: a mod for a program that loads dinput8.dll at
-// startup is named dinput8.dll and placed next to the program's executable,
-// where Windows (and Proton, with no launch option) finds it first. It hands
+// Stands in for dinput8.dll: a DLL for a program that loads dinput8.dll at
+// startup (a mod, a tool) is named dinput8.dll and placed next to the
+// program's executable, where Windows (and Proton, with no launch option) finds it first. It hands
 // DirectInput8Create, the one function programs take from it, on to the real
 // one in the system folder.
 //
-// Compile it into the mod's DLL once, and link with -Wl,--kill-at so the
+// Compile it into the DLL once, and link with -Wl,--kill-at so the
 // export keeps its plain name (no @20).
 
 #include "base/core.h"

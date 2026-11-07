@@ -14,7 +14,7 @@ cd "$(dirname "$0")"
 mkdir -p build
 
 # The strictest flags any project builds with. No exceptions, no RTTI: the
-# library must fit in a godot-cpp extension and a mod DLL.
+# library must fit in a godot-cpp extension and a DLL inside another program.
 # -ffp-contract=off (and SSE on 32-bit Windows, below): floats give the same
 # bits on every target, see base/math.h.
 FLAGS="-g -Wall -Wextra -Wpedantic -Werror -Wconversion -Wsign-conversion -Wshadow -Wformat=2
@@ -37,7 +37,7 @@ run() {   # name, command...
     return $status
 }
 
-target() {   # name, compiler, standard, runner (empty: run directly), extra flags, "mod" for 32-bit Windows
+target() {   # name, compiler, standard, runner (empty: run directly), extra flags, "hook" for 32-bit Windows
     wanted "$1" || return 0
     if ! command -v "$2" >/dev/null; then
         echo "skipped $1: no $2"
@@ -56,10 +56,10 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
     $2 $FLAGS -std=$3 $5 tests/base_test.cpp tests/second.cpp -o "$base_test"
     $2 $FLAGS -std=$3 $5 tests/os_test.cpp -o "$os_test"
     rm -rf "build/files_$1"
-    if [ "$6" = "mod" ]; then
-        $2 $FLAGS -std=$3 -x c++ -fsyntax-only win32/mod/mod.h
-        $2 $FLAGS -std=$3 $5 -shared -Wl,--kill-at tests/mod_proxy.cpp -o "build/mod_proxy_$1.dll"
-        $2 $FLAGS -std=$3 $5 tests/mod_test.cpp -o "build/mod_test_$1.exe"
+    if [ "$6" = "hook" ]; then
+        $2 $FLAGS -std=$3 -x c++ -fsyntax-only hook/hook.h
+        $2 $FLAGS -std=$3 $5 -shared -Wl,--kill-at tests/hook_proxy.cpp -o "build/hook_proxy_$1.dll"
+        $2 $FLAGS -std=$3 $5 tests/hook_test.cpp -o "build/hook_test_$1.exe"
     fi
 
     if [ -z "$4" ]; then
@@ -68,7 +68,7 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
     elif command -v "$4" >/dev/null; then
         run "$1" env WINEDEBUG=-all "$4" "$base_test"
         run "$1" env WINEDEBUG=-all "$4" "$os_test" "build/files_$1"
-        [ "$6" = "mod" ] && run "$1" env WINEDEBUG=-all "$4" "build/mod_test_$1.exe" "build/files_$1" "build/mod_proxy_$1.dll"
+        [ "$6" = "hook" ] && run "$1" env WINEDEBUG=-all "$4" "build/hook_test_$1.exe" "build/files_$1" "build/hook_proxy_$1.dll"
     else
         echo "built $1 (no $4 to run it)"
     fi
@@ -76,13 +76,13 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
 
 target linux   g++                    c++17 ""   "-O1 -fsanitize=address,undefined -fno-omit-frame-pointer"
 target linux20 g++                    c++20 ""   "-O2"
-target win32   i686-w64-mingw32-g++   c++17 wine "-O2 -static -msse2 -mfpmath=sse" mod
+target win32   i686-w64-mingw32-g++   c++17 wine "-O2 -static -msse2 -mfpmath=sse" hook
 target win64   x86_64-w64-mingw32-g++ c++17 wine "-O2 -static"
 
-# win32/mod is 32-bit only for now: a 64-bit build must refuse it.
+# hook/ is 32-bit only for now: a 64-bit build must refuse it.
 if wanted win64 && command -v x86_64-w64-mingw32-g++ >/dev/null; then
-    if x86_64-w64-mingw32-g++ $FLAGS -std=c++17 -x c++ -fsyntax-only win32/mod/mod.h 2>/dev/null; then
-        echo "win64: win32/mod/mod.h compiled in a 64-bit build"
+    if x86_64-w64-mingw32-g++ $FLAGS -std=c++17 -x c++ -fsyntax-only hook/hook.h 2>/dev/null; then
+        echo "win64: hook/hook.h compiled in a 64-bit build"
         exit 1
     fi
 fi
