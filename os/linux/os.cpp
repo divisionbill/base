@@ -13,14 +13,14 @@
 #include <time.h>
 #include <unistd.h>
 
-#define LINUX_PATH_SIZE 4096
+#define OS_LINUX_PATH_SIZE 4096
 
-struct LinuxOs
+struct OsLinux
 {
     FILE *log; // os_log_to_file, else stdout
 };
 
-static LinuxOs linux_os;
+static OsLinux os_linux;
 
 // ---- time -------------------------------------------------------------------
 
@@ -45,24 +45,29 @@ void os_sleep_us(u64 duration_us)
 
 void os_sleep_until(u64 time_us)
 {
-    u64 now = os_now_us();
-    if (time_us > now)
-        os_sleep_us(time_us - now);
+    // Until a time on the clock, not for a duration: a sleep cut short by a
+    // signal goes back to the same deadline instead of drifting past it.
+    timespec until;
+    until.tv_sec = (time_t)(time_us / 1000000);
+    until.tv_nsec = (long)(time_us % 1000000 * 1000);
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &until, 0) == EINTR)
+    {
+    }
 }
 
 // ---- log --------------------------------------------------------------------
 
 void os_log(const char *text)
 {
-    if (linux_os.log)
+    if (os_linux.log)
     {
         // A file is read later: each line says when.
         timespec  now;
         struct tm local;
         clock_gettime(CLOCK_REALTIME, &now);
         localtime_r(&now.tv_sec, &local);
-        fprintf(linux_os.log, "%02d:%02d:%02d.%03ld %s\n", local.tm_hour, local.tm_min, local.tm_sec, now.tv_nsec / 1000000, text);
-        fflush(linux_os.log);
+        fprintf(os_linux.log, "%02d:%02d:%02d.%03ld %s\n", local.tm_hour, local.tm_min, local.tm_sec, now.tv_nsec / 1000000, text);
+        fflush(os_linux.log);
     }
     else
     {
@@ -77,9 +82,9 @@ b32 os_log_to_file(const char *path)
     if (!file)
         return 0;
 
-    if (linux_os.log)
-        fclose(linux_os.log);
-    linux_os.log = file;
+    if (os_linux.log)
+        fclose(os_linux.log);
+    os_linux.log = file;
     base_assert_log = os_log;
 
     return 1;
@@ -166,7 +171,7 @@ b32 os_read_file(Arena *arena, const char *path, Str *out)
     return result;
 }
 
-static b32 linux_write_all(int file, const void *data, usize size)
+static b32 os_linux_write_all(int file, const void *data, usize size)
 {
     const u8 *at = (const u8 *)data;
     usize     done = 0;
@@ -186,7 +191,7 @@ static b32 linux_write_all(int file, const void *data, usize size)
 
 b32 os_write_file(const char *path, const void *data, usize size)
 {
-    char temporary[LINUX_PATH_SIZE];
+    char temporary[OS_LINUX_PATH_SIZE];
     int  length = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
     if (length < 0 || (usize)length >= sizeof(temporary))
         return 0;
@@ -196,7 +201,7 @@ b32 os_write_file(const char *path, const void *data, usize size)
         return 0;
     // On disk before the rename: a crash after it must not find the new name
     // pointing at data that never arrived.
-    b32 written = linux_write_all(file, data, size) && fsync(file) == 0;
+    b32 written = os_linux_write_all(file, data, size) && fsync(file) == 0;
     b32 closed = close(file) == 0;
 
     b32 result = written && closed && rename(temporary, path) == 0;
@@ -214,7 +219,7 @@ b32 os_file_exists(const char *path)
     return result;
 }
 
-static b32 linux_is_folder(const char *path)
+static b32 os_linux_is_folder(const char *path)
 {
     struct stat info;
     b32         result = stat(path, &info) == 0 && S_ISDIR(info.st_mode);
@@ -224,7 +229,7 @@ static b32 linux_is_folder(const char *path)
 
 b32 os_make_folder(const char *path)
 {
-    char  folder[LINUX_PATH_SIZE];
+    char  folder[OS_LINUX_PATH_SIZE];
     usize length = strlen(path);
     if (length == 0 || length >= sizeof(folder))
         return 0;
@@ -241,7 +246,7 @@ b32 os_make_folder(const char *path)
             folder[i] = end;
         }
     }
-    b32 result = linux_is_folder(path);
+    b32 result = os_linux_is_folder(path);
 
     return result;
 }
@@ -279,7 +284,7 @@ Str os_module_folder(Arena *arena)
     // The shared library this code is in (a Godot extension, a plugin), or
     // the executable. dladdr names the executable as it was started, maybe
     // relatively; /proc/self/exe has its real path.
-    char    path[LINUX_PATH_SIZE] = {};
+    char    path[OS_LINUX_PATH_SIZE] = {};
     Dl_info info = {};
     if (dladdr((void *)&os_module_folder, &info) && info.dli_fname && info.dli_fname[0] == '/')
     {

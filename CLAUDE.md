@@ -19,7 +19,10 @@ os/             what a program asks of the system (os_*)
   os.h            clock, sleep, log, random, memory, files, data folder, dynamic libraries
   linux/os.cpp    the Linux backend
   win32/os.cpp    the Windows backend
-tests/          base_test, os_test; build.sh builds and runs them on every target
+win32/mod/      mods inside a 32-bit Windows program (mod_*): mod_hook (a function
+                jumps to ours, the original stays callable), mod_patch (bytes),
+                proxy_dinput8.cpp (the DLL a game loads, standing in for dinput8.dll)
+tests/          base_test, os_test, mod_test; build.sh builds and runs them on every target
 ```
 
 Each folder is a layer with its own prefix on what it defines (`arena_`,
@@ -38,6 +41,11 @@ at `third/base` with `-I third/base`) and include by layer:
 
 #include "os/linux/os.cpp"   // exactly one backend, once per program
 ```
+
+A mod DLL for a 32-bit Windows game adds `win32/mod/mod.h`, and once
+`os/win32/os.cpp`, `win32/mod/mod.cpp` and the proxy for the DLL the game
+loads (`win32/mod/proxy_dinput8.cpp`). Build it with i686 MinGW, `-shared
+-static -Wl,--kill-at`. Its own `DllMain` installs the hooks.
 
 Headers are all `inline`: they can be included in any number of translation
 units, so this works in unity builds (one `main.cpp` that includes
@@ -86,7 +94,10 @@ macros. Copy it into each project.
   short trailing comments on fields. They do not narrate the code.
 - **Headers** are guarded with `#ifndef LAYER_NAME_H`, include exactly what
   they use, and compile on their own.
-- **Platform code** lives under `os/<platform>/` and nowhere else.
+- **Platform code** lives under `os/<platform>/`, or in `win32/` for what only
+  Windows has, and nowhere else. A backend's own internal names carry its
+  folder (`os_win32_wide`, `os_linux_is_folder`), so they never meet a
+  project's platform code.
 
 ## Changing the library
 
@@ -110,6 +121,5 @@ project needs it and it has nothing of any one project in it; a small,
 general API beats one shaped around today's caller. Once agreed, it goes in
 the right layer with checks in `tests/`, and `./build.sh` passes on every
 target. Bigger, optional pieces get their own folder (planned: `math/`
-vectors with operators, `net/` sockets, `win32/mod/` hooking and proxy DLLs,
-`godot/` the shell that forwards a Godot node's callbacks to plain game
-functions).
+vectors with operators, `net/` sockets, `godot/` the shell that forwards a
+Godot node's callbacks to plain game functions).

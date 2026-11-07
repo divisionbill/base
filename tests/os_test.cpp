@@ -136,8 +136,8 @@ static void test_folders(Arena *arena, const char *root)
 {
     // Pointed into the test folder: not the user's real one.
 #ifdef _WIN32
-    WCHAR wide[WIN32_PATH_SIZE];
-    win32_wide(root, wide, WIN32_PATH_SIZE);
+    WCHAR wide[OS_WIN32_PATH_SIZE];
+    os_win32_wide(root, wide, OS_WIN32_PATH_SIZE);
     SetEnvironmentVariableW(L"WINEHOMEDIR", 0);
     SetEnvironmentVariableW(L"APPDATA", wide);
 #else

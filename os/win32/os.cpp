@@ -17,22 +17,22 @@
 #define CREATE_WAITABLE_TIMER_HIGH_RESOLUTION 0x00000002
 #endif
 
-#define WIN32_PATH_SIZE 1024 // UTF-16 units; longer paths are refused
+#define OS_WIN32_PATH_SIZE 1024 // UTF-16 units; longer paths are refused
 
-typedef BOOLEAN(WINAPI *Win32GenRandom)(PVOID buffer, ULONG size);
+typedef BOOLEAN(WINAPI *OsWin32GenRandom)(PVOID buffer, ULONG size);
 
-struct Win32Os
+struct OsWin32
 {
-    u64            ticks_per_second; // QueryPerformanceFrequency, once
-    FILE          *log;              // os_log_to_file, else stdout
-    Win32GenRandom gen_random;       // advapi32's RtlGenRandom
+    u64              ticks_per_second; // QueryPerformanceFrequency, once
+    FILE            *log;              // os_log_to_file, else stdout
+    OsWin32GenRandom gen_random;       // advapi32's RtlGenRandom
 };
 
-static Win32Os win32_os;
+static OsWin32 os_win32;
 
 // UTF-8 in, UTF-16 out, zero-terminated. False when it does not fit or is
 // not UTF-8.
-static b32 win32_wide(const char *text, WCHAR *out, int capacity)
+static b32 os_win32_wide(const char *text, WCHAR *out, int capacity)
 {
     int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, out, capacity);
     b32 result = written > 0;
@@ -42,7 +42,7 @@ static b32 win32_wide(const char *text, WCHAR *out, int capacity)
 
 // UTF-16 in, UTF-8 into the arena, zero-terminated. Empty when it is not
 // valid UTF-16.
-static Str win32_utf8(Arena *arena, const WCHAR *text)
+static Str os_win32_utf8(Arena *arena, const WCHAR *text)
 {
     Str result = {};
     int size = WideCharToMultiByte(CP_UTF8, 0, text, -1, 0, 0, 0, 0); // with the zero
@@ -60,17 +60,17 @@ static Str win32_utf8(Arena *arena, const WCHAR *text)
 
 u64 os_now_us(void)
 {
-    if (!win32_os.ticks_per_second)
+    if (!os_win32.ticks_per_second)
     {
         LARGE_INTEGER frequency;
         QueryPerformanceFrequency(&frequency);
-        win32_os.ticks_per_second = (u64)frequency.QuadPart;
+        os_win32.ticks_per_second = (u64)frequency.QuadPart;
     }
 
     LARGE_INTEGER now;
     QueryPerformanceCounter(&now);
     u64 ticks = (u64)now.QuadPart;
-    u64 per_second = win32_os.ticks_per_second;
+    u64 per_second = os_win32.ticks_per_second;
     // In two parts: ticks * 1000000 would overflow after a few days of uptime.
     u64 result = ticks / per_second * 1000000ull + ticks % per_second * 1000000ull / per_second;
 
@@ -108,13 +108,13 @@ void os_sleep_until(u64 time_us)
 
 void os_log(const char *text)
 {
-    if (win32_os.log)
+    if (os_win32.log)
     {
         // A file is read later: each line says when.
         SYSTEMTIME t;
         GetLocalTime(&t);
-        fprintf(win32_os.log, "%02u:%02u:%02u.%03u %s\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, text);
-        fflush(win32_os.log);
+        fprintf(os_win32.log, "%02u:%02u:%02u.%03u %s\n", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds, text);
+        fflush(os_win32.log);
     }
     else
     {
@@ -125,14 +125,14 @@ void os_log(const char *text)
 
 b32 os_log_to_file(const char *path)
 {
-    WCHAR wide[WIN32_PATH_SIZE];
-    FILE *file = win32_wide(path, wide, WIN32_PATH_SIZE) ? _wfopen(wide, L"a") : 0;
+    WCHAR wide[OS_WIN32_PATH_SIZE];
+    FILE *file = os_win32_wide(path, wide, OS_WIN32_PATH_SIZE) ? _wfopen(wide, L"a") : 0;
     if (!file)
         return 0;
 
-    if (win32_os.log)
-        fclose(win32_os.log);
-    win32_os.log = file;
+    if (os_win32.log)
+        fclose(os_win32.log);
+    os_win32.log = file;
     base_assert_log = os_log;
 
     return 1;
@@ -143,19 +143,19 @@ b32 os_log_to_file(const char *path)
 void os_random(void *out, usize size)
 {
     // SystemFunction036 is RtlGenRandom, the source of the CRT's rand_s.
-    if (!win32_os.gen_random)
+    if (!os_win32.gen_random)
     {
         HMODULE advapi = LoadLibraryW(L"advapi32.dll");
-        win32_os.gen_random = advapi ? (Win32GenRandom)(void *)GetProcAddress(advapi, "SystemFunction036") : 0;
+        os_win32.gen_random = advapi ? (OsWin32GenRandom)(void *)GetProcAddress(advapi, "SystemFunction036") : 0;
     }
-    ASSERT(win32_os.gen_random);
+    ASSERT(os_win32.gen_random);
 
     u8   *at = (u8 *)out;
     usize done = 0;
     while (done < size)
     {
         ULONG   chunk = (ULONG)MIN(size - done, (usize)0x7FFFFFFF);
-        BOOLEAN filled = win32_os.gen_random(at + done, chunk);
+        BOOLEAN filled = os_win32.gen_random(at + done, chunk);
         ASSERT(filled);
         done += chunk;
     }
@@ -183,8 +183,8 @@ void os_free(void *memory, usize size)
 b32 os_read_file(Arena *arena, const char *path, Str *out)
 {
     b32   result = 0;
-    WCHAR wide[WIN32_PATH_SIZE];
-    if (!win32_wide(path, wide, WIN32_PATH_SIZE))
+    WCHAR wide[OS_WIN32_PATH_SIZE];
+    if (!os_win32_wide(path, wide, OS_WIN32_PATH_SIZE))
         return result;
     HANDLE file = CreateFileW(wide, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
     if (file == INVALID_HANDLE_VALUE)
@@ -224,9 +224,9 @@ b32 os_read_file(Arena *arena, const char *path, Str *out)
 
 b32 os_write_file(const char *path, const void *data, usize size)
 {
-    WCHAR wide[WIN32_PATH_SIZE];
-    WCHAR temporary[WIN32_PATH_SIZE + 4];
-    if (!win32_wide(path, wide, WIN32_PATH_SIZE))
+    WCHAR wide[OS_WIN32_PATH_SIZE];
+    WCHAR temporary[OS_WIN32_PATH_SIZE + 4];
+    if (!os_win32_wide(path, wide, OS_WIN32_PATH_SIZE))
         return 0;
     wcscpy(temporary, wide);
     wcscat(temporary, L".tmp");
@@ -259,14 +259,14 @@ b32 os_write_file(const char *path, const void *data, usize size)
 
 b32 os_file_exists(const char *path)
 {
-    WCHAR wide[WIN32_PATH_SIZE];
-    DWORD attributes = win32_wide(path, wide, WIN32_PATH_SIZE) ? GetFileAttributesW(wide) : INVALID_FILE_ATTRIBUTES;
+    WCHAR wide[OS_WIN32_PATH_SIZE];
+    DWORD attributes = os_win32_wide(path, wide, OS_WIN32_PATH_SIZE) ? GetFileAttributesW(wide) : INVALID_FILE_ATTRIBUTES;
     b32   result = attributes != INVALID_FILE_ATTRIBUTES && !(attributes & FILE_ATTRIBUTE_DIRECTORY);
 
     return result;
 }
 
-static b32 win32_is_folder(const WCHAR *path)
+static b32 os_win32_is_folder(const WCHAR *path)
 {
     DWORD attributes = GetFileAttributesW(path);
     b32   result = attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY);
@@ -276,8 +276,8 @@ static b32 win32_is_folder(const WCHAR *path)
 
 b32 os_make_folder(const char *path)
 {
-    WCHAR folder[WIN32_PATH_SIZE];
-    if (!path[0] || !win32_wide(path, folder, WIN32_PATH_SIZE))
+    WCHAR folder[OS_WIN32_PATH_SIZE];
+    if (!path[0] || !os_win32_wide(path, folder, OS_WIN32_PATH_SIZE))
         return 0;
 
     // Each parent, then the folder itself; ones already there are fine, and
@@ -293,27 +293,27 @@ b32 os_make_folder(const char *path)
             folder[i] = end;
         }
     }
-    b32 result = win32_is_folder(folder);
+    b32 result = os_win32_is_folder(folder);
 
     return result;
 }
 
 b32 os_delete_file(const char *path)
 {
-    WCHAR wide[WIN32_PATH_SIZE];
-    b32   result = win32_wide(path, wide, WIN32_PATH_SIZE) && DeleteFileW(wide);
+    WCHAR wide[OS_WIN32_PATH_SIZE];
+    b32   result = os_win32_wide(path, wide, OS_WIN32_PATH_SIZE) && DeleteFileW(wide);
 
     return result;
 }
 
 // An environment variable as UTF-8 in the arena; empty when unset.
-static Str win32_environment(Arena *arena, const WCHAR *name)
+static Str os_win32_environment(Arena *arena, const WCHAR *name)
 {
     Str   result = {};
-    WCHAR value[WIN32_PATH_SIZE];
-    DWORD length = GetEnvironmentVariableW(name, value, WIN32_PATH_SIZE);
-    if (length > 0 && length < WIN32_PATH_SIZE)
-        result = win32_utf8(arena, value);
+    WCHAR value[OS_WIN32_PATH_SIZE];
+    DWORD length = GetEnvironmentVariableW(name, value, OS_WIN32_PATH_SIZE);
+    if (length > 0 && length < OS_WIN32_PATH_SIZE)
+        result = os_win32_utf8(arena, value);
 
     return result;
 }
@@ -326,9 +326,9 @@ Str os_data_folder(Arena *arena, const char *app)
 {
     Str       result = {};
     ArenaMark mark = arena_mark(arena);
-    Str       wine_home = win32_environment(arena, L"WINEHOMEDIR");
-    Str       xdg = win32_environment(arena, L"WINE_HOST_XDG_DATA_HOME");
-    Str       appdata = win32_environment(arena, L"APPDATA");
+    Str       wine_home = os_win32_environment(arena, L"WINEHOMEDIR");
+    Str       xdg = os_win32_environment(arena, L"WINE_HOST_XDG_DATA_HOME");
+    Str       appdata = os_win32_environment(arena, L"APPDATA");
     if (str_starts_with(wine_home, STR("\\??\\")))
         wine_home = str_skip(wine_home, 4);
 
@@ -371,12 +371,12 @@ Str os_module_folder(Arena *arena)
     // The module this code is in: a mod DLL, not the game that loaded it.
     Str     result = {};
     HMODULE module = 0;
-    WCHAR   path[WIN32_PATH_SIZE];
+    WCHAR   path[OS_WIN32_PATH_SIZE];
     DWORD   flags = GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT;
     if (!GetModuleHandleExW(flags, (LPCWSTR)(void *)&os_module_folder, &module))
         return result;
-    DWORD length = GetModuleFileNameW(module, path, WIN32_PATH_SIZE);
-    if (length == 0 || length >= WIN32_PATH_SIZE)
+    DWORD length = GetModuleFileNameW(module, path, OS_WIN32_PATH_SIZE);
+    if (length == 0 || length >= OS_WIN32_PATH_SIZE)
         return result;
 
     // "C:\program.exe" is in "C:\": keep that one backslash.
@@ -387,7 +387,7 @@ Str os_module_folder(Arena *arena)
         return result;
     b32 drive_root = slash == 3 && path[1] == L':';
     path[drive_root ? slash : slash - 1] = 0;
-    result = win32_utf8(arena, path);
+    result = os_win32_utf8(arena, path);
 
     return result;
 }
@@ -396,8 +396,8 @@ Str os_module_folder(Arena *arena)
 
 void *os_library_open(const char *path)
 {
-    WCHAR wide[WIN32_PATH_SIZE];
-    void *result = win32_wide(path, wide, WIN32_PATH_SIZE) ? (void *)LoadLibraryW(wide) : 0;
+    WCHAR wide[OS_WIN32_PATH_SIZE];
+    void *result = os_win32_wide(path, wide, OS_WIN32_PATH_SIZE) ? (void *)LoadLibraryW(wide) : 0;
 
     return result;
 }
