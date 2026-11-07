@@ -167,7 +167,8 @@ inline Str str_pushfv(Arena *arena, const char *format, va_list args)
 }
 
 // printf into the arena, zero-terminated.
-BASE_FORMAT(2, 3) inline Str str_pushf(Arena *arena, const char *format, ...)
+BASE_FORMAT(2, 3)
+inline Str str_pushf(Arena *arena, const char *format, ...)
 {
     va_list args;
     va_start(args, format);

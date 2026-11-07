@@ -34,7 +34,7 @@ static Win32Os win32_os;
 // not UTF-8.
 static b32 win32_wide(const char *text, WCHAR *out, int capacity)
 {
-    int  written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, out, capacity);
+    int written = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text, -1, out, capacity);
     b32 result = written > 0;
 
     return result;
@@ -154,7 +154,7 @@ void os_random(void *out, usize size)
     usize done = 0;
     while (done < size)
     {
-        ULONG chunk = (ULONG)MIN(size - done, (usize)0x7FFFFFFF);
+        ULONG   chunk = (ULONG)MIN(size - done, (usize)0x7FFFFFFF);
         BOOLEAN filled = win32_os.gen_random(at + done, chunk);
         ASSERT(filled);
         done += chunk;

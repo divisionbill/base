@@ -74,15 +74,15 @@ static void test_files(Arena *arena, const char *root)
 {
     Str folder = str_pushf(arena, "%s/one/two", root);
     CHECK(os_make_folder(folder.data));
-    CHECK(os_make_folder(folder.data)); // already there
+    CHECK(os_make_folder(folder.data));  // already there
     CHECK(!os_file_exists(folder.data)); // a folder is not a file
 
     Str path = str_pushf(arena, "%s/file.txt", folder.data);
     os_delete_file(path.data);
     CHECK(!os_file_exists(path.data));
 
-    Str  text = STR("first line\nsecond line\n");
-    Str  read = {};
+    Str text = STR("first line\nsecond line\n");
+    Str read = {};
     CHECK(!os_read_file(arena, path.data, &read));
     CHECK(os_write_file(path.data, text.data, text.size));
     CHECK(os_file_exists(path.data));

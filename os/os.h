@@ -31,7 +31,8 @@ void os_log(const char *text);
 // stays where it was.
 b32 os_log_to_file(const char *path);
 
-BASE_FORMAT(1, 2) inline void os_logf(const char *format, ...)
+BASE_FORMAT(1, 2)
+inline void os_logf(const char *format, ...)
 {
     char    text[1024];
     va_list args;
@@ -72,8 +73,8 @@ b32 os_read_file(Arena *arena, const char *path, Str *out);
 // Creates or replaces the file. Replacing goes through a temporary file next
 // to it, so the file is either the old one or the new one, never half of it.
 b32 os_write_file(const char *path, const void *data, usize size);
-b32 os_file_exists(const char *path);   // a file, not a folder
-b32 os_make_folder(const char *path);   // and its parents; true when it already was one
+b32 os_file_exists(const char *path); // a file, not a folder
+b32 os_make_folder(const char *path); // and its parents; true when it already was one
 b32 os_delete_file(const char *path);
 
 // Where this program keeps its user's files, made if missing:

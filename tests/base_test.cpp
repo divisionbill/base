@@ -42,7 +42,7 @@ struct TestPoint
 static void test_arena(void)
 {
     alignas(64) static u8 memory[1024];
-    Arena arena = arena_make(memory, sizeof(memory));
+    Arena                 arena = arena_make(memory, sizeof(memory));
 
     u8  *bytes = arena_push<u8>(&arena, 3);
     f64 *number = arena_push<f64>(&arena);
@@ -96,7 +96,7 @@ static void test_array(void)
     CHECK(numbers.count == 7 && numbers[1] == 14);
 
     array_clear(&numbers);
-    TestPoint *slot = nullptr;
+    TestPoint       *slot = nullptr;
     Array<TestPoint> points = array_make<TestPoint>(&arena, 2);
     slot = array_push(&points);
     CHECK(slot->x == 0 && points.count == 1);

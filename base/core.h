@@ -68,11 +68,11 @@ inline void (*base_assert_log)(const char *text) = base_assert_log_stderr;
     __builtin_trap();
 }
 
-#define ASSERT(condition)                                         \
-    do                                                            \
-    {                                                             \
-        if (!(condition))                                         \
-            base_assert_fail(#condition, __FILE__, __LINE__);    \
+#define ASSERT(condition)                                     \
+    do                                                        \
+    {                                                         \
+        if (!(condition))                                     \
+            base_assert_fail(#condition, __FILE__, __LINE__); \
     } while (0)
 
 // align must be a power of two.
