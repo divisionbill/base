@@ -68,7 +68,9 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
     elif command -v "$4" >/dev/null; then
         run "$1" env WINEDEBUG=-all "$4" "$base_test"
         run "$1" env WINEDEBUG=-all "$4" "$os_test" "build/files_$1"
-        [ "$6" = "hook" ] && run "$1" env WINEDEBUG=-all "$4" "build/hook_test_$1.exe" "build/files_$1" "build/hook_proxy_$1.dll"
+        if [ "$6" = "hook" ]; then
+            run "$1" env WINEDEBUG=-all "$4" "build/hook_test_$1.exe" "build/files_$1" "build/hook_proxy_$1.dll"
+        fi
     else
         echo "built $1 (no $4 to run it)"
     fi
