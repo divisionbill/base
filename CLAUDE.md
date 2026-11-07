@@ -1,0 +1,115 @@
+# base
+
+The C++ foundation every one of my C/C++ projects is built on: games, mods
+(DLLs inside someone else's game), libraries, tools, and Godot extensions. It
+is reviewed and tested. **A project uses it; it does not write its own types,
+arena, strings or OS calls.** When something general is missing, read
+"Changing the library" below: ask first, never just add it.
+
+## Layout
+
+```
+base/           pure code, no OS
+  core.h          u8..u64, s8..s64, f32/f64, b32, usize, uptr; KB/MB/GB; ARRAY_COUNT;
+                  MIN/MAX/CLAMP; UNUSED; ASSERT; align_up; hash_bytes; BASE_FORMAT
+  arena.h         Arena, arena_push<T>, ArenaMark, arena_sub, Array<T>
+  str.h           Str (pointer + size, not owned): compare, slice, cut, trim, copy and printf into an arena
+  args.h          "--name value" and "--flag" command lines
+os/             what a program asks of the system (os_*)
+  os.h            clock, sleep, log, random, memory, files, data folder, dynamic libraries
+  linux/os.cpp    the Linux backend
+  win32/os.cpp    the Windows backend
+tests/          base_test, os_test; build.sh builds and runs them on every target
+```
+
+Each folder is a layer with its own prefix on what it defines (`arena_`,
+`str_`, `os_`), and depends only on the layers above it in this list.
+
+## Using it in a project
+
+Point the compiler at this folder (`-I ~/workspace/base`, or a git submodule
+at `third/base` with `-I third/base`) and include by layer:
+
+```cpp
+#include "base/core.h"
+#include "base/arena.h"
+#include "base/str.h"
+#include "os/os.h"
+
+#include "os/linux/os.cpp"   // exactly one backend, once per program
+```
+
+Headers are all `inline`: they can be included in any number of translation
+units, so this works in unity builds (one `main.cpp` that includes
+everything) and in CMake/SCons builds (godot-cpp) alike. A backend `.cpp` is
+compiled once: included by the unity build, or listed as a source file.
+
+Memory: a program gets its memory up front (`os_arena(MB(64))`, a static
+array, or what a host gives it) and hands arenas down. Nothing in base calls
+malloc.
+
+## The rules the library keeps
+
+- **C++17**, and must also build as C++20. GCC or Clang (MinGW on Windows).
+- **Targets:** Linux x86_64, Windows i686 (mod DLLs for 32-bit games),
+  Windows x86_64, and inside a godot-cpp GDExtension.
+- **No exceptions, no RTTI, no STL containers, no global constructors**, no
+  namespaces. `<type_traits>` for compile-time checks is fine.
+- **Templates and operators where they earn their place**: typed pushes
+  (`arena_push<T>`), `Array<T>`, `Str ==`. Not class hierarchies.
+- **Asserts stay in release builds.** A failed ASSERT logs file, line and
+  condition through `base_assert_log`, then traps. Running out of an arena is
+  an assert, not a return value to check.
+- **Warnings are errors** under `-Wall -Wextra -Wpedantic -Wconversion
+  -Wsign-conversion -Wshadow -Wformat=2 -Wmissing-declarations`.
+- `./build.sh` passes on every target before a change is done.
+
+## Style (the same in every project)
+
+Formatting is `.clang-format` in this folder: 4 spaces, braces on their own
+line (Allman), a single statement after `if`/`for` without braces, no
+column limit (lines break where they read best), aligned declarations and
+macros. Copy it into each project.
+
+- **Names:** `snake_case` functions and variables, prefixed by their layer
+  or module (`arena_push`, `os_now_us`, `usf4_root`); `PascalCase` types;
+  `UPPER_CASE` macros and constants. No `typedef struct`: C++ names structs.
+- **Functions:** a function that computes a value puts it in `result` and
+  returns it once at the end, after a blank line. Early returns are for
+  bailing out at the top (`if (!file) return;`).
+- **State:** plain structs, zero-initialized with `= {}`; a module's state is
+  one struct (`static Win32State win32;`), not loose globals.
+- **Sizes and counts** of memory are `usize`; protocol and file fields have
+  fixed widths (`u32`); booleans in structs that are saved or sent are `b32`.
+- **Comments** say what something is for and why it is that way, in plain
+  sentences: a block above a file, a type or a non-obvious function, and
+  short trailing comments on fields. They do not narrate the code.
+- **Headers** are guarded with `#ifndef LAYER_NAME_H`, include exactly what
+  they use, and compile on their own.
+- **Platform code** lives under `os/<platform>/` and nowhere else.
+
+## Changing the library
+
+Every project depends on this code, so it changes only by agreement. **An
+agent working in a project never edits this library on its own**: not to
+add a function, not to fix a bug, not to change a signature. It stops and
+asks me first, saying:
+
+- what it needs, and the project and task it needs it for
+- why the project cannot reasonably do it with what is already here
+- what it proposes: the function or type, with its signature, and which
+  layer it goes in
+- whether existing callers in other projects would change
+
+Then we plan it together, and only then is it written. Until we agree, the
+project goes on without it, or keeps a local stand-in in its own code (named
+for the project, marked as a candidate for the library).
+
+What we look for when deciding: something belongs here when more than one
+project needs it and it has nothing of any one project in it; a small,
+general API beats one shaped around today's caller. Once agreed, it goes in
+the right layer with checks in `tests/`, and `./build.sh` passes on every
+target. Bigger, optional pieces get their own folder (planned: `math/`
+vectors with operators, `net/` sockets, `win32/mod/` hooking and proxy DLLs,
+`godot/` the shell that forwards a Godot node's callbacks to plain game
+functions).

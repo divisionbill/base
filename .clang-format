@@ -1,0 +1,34 @@
+# Project style. Line breaks are kept as written (no column limit); this
+# fixes braces, indentation and spacing.
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++17
+
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+ColumnLimit: 0
+ReflowComments: false
+SortIncludes: Never
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+
+# Braces on their own line; a single statement goes on the next line, without braces.
+BreakBeforeBraces: Allman
+RemoveBracesLLVM: true
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortFunctionsOnASingleLine: None
+AllowShortEnumsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: true
+IndentCaseLabels: true
+
+PointerAlignment: Right
+SpaceBeforeParens: ControlStatements
+Cpp11BracedListStyle: false
+AlignConsecutiveMacros: Consecutive
+AlignConsecutiveDeclarations: Consecutive
+AlignConsecutiveAssignments: None
+AlignTrailingComments: true
+AlignEscapedNewlines: Left
