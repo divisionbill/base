@@ -45,7 +45,7 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
     fi
 
     # Every header compiles alone: it includes what it needs.
-    for h in base/*.h os/*.h; do
+    for h in base/*.h os/*.h net/*.h; do
         $2 $FLAGS -std=$3 -x c++ -fsyntax-only "$h"
     done
 
@@ -53,8 +53,12 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
     [ -n "$4" ] && suffix=".exe"
     base_test="build/base_test_$1$suffix"
     os_test="build/os_test_$1$suffix"
+    net_test="build/net_test_$1$suffix"
+    net_libs=""
+    [ -n "$4" ] && net_libs="-lws2_32" # the Windows targets
     $2 $FLAGS -std=$3 $5 tests/base_test.cpp tests/second.cpp -o "$base_test"
     $2 $FLAGS -std=$3 $5 tests/os_test.cpp -o "$os_test"
+    $2 $FLAGS -std=$3 $5 tests/net_test.cpp -o "$net_test" $net_libs
     rm -rf "build/files_$1"
     if [ "$6" = "hook" ]; then
         $2 $FLAGS -std=$3 -x c++ -fsyntax-only hook/hook.h
@@ -65,9 +69,11 @@ target() {   # name, compiler, standard, runner (empty: run directly), extra fla
     if [ -z "$4" ]; then
         run "$1" "./$base_test"
         run "$1" "./$os_test" "build/files_$1"
+        run "$1" "./$net_test"
     elif command -v "$4" >/dev/null; then
         run "$1" env WINEDEBUG=-all "$4" "$base_test"
         run "$1" env WINEDEBUG=-all "$4" "$os_test" "build/files_$1"
+        run "$1" env WINEDEBUG=-all "$4" "$net_test"
         if [ "$6" = "hook" ]; then
             run "$1" env WINEDEBUG=-all "$4" "build/hook_test_$1.exe" "build/files_$1" "build/hook_proxy_$1.dll"
         fi

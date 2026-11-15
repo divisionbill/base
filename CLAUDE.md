@@ -23,6 +23,12 @@ os/             what a program asks of the system (os_*)
   os.h            clock, sleep, log, random, memory, files, data folder, dynamic libraries
   linux/os.cpp    the Linux backend
   win32/os.cpp    the Windows backend
+net/            the network (net_*)
+  net.h           NetAddress, resolving; UDP sockets as handles (net_udp_*) with simulated
+                  lag, jitter and loss for tests; TCP (net_tcp_*); waiting on many (net_wait)
+  simulate.h      the lag/jitter/loss queue both backends share (internal)
+  linux/net.cpp   the Linux backend
+  win32/net.cpp   the Windows backend (link ws2_32)
 hook/           changing a program from inside it (hook_*): mods, reverse engineering
   hook.h          hook_function (a function jumps to ours, the original stays callable),
                   hook_bytes (patching bytes, checked against what the build has)
@@ -30,7 +36,7 @@ hook/           changing a program from inside it (hook_*): mods, reverse engine
   win32/proxy_dinput8.cpp  the DLL a program loads, standing in for dinput8.dll
 godot/          for GDExtensions, needs godot-cpp's headers
   convert.h       to_v3/to_vector3 (and v2, v4): the library's vectors <-> Godot's
-tests/          base_test, os_test, hook_test; build.sh builds and runs them on every target
+tests/          base_test, os_test, net_test, hook_test; build.sh builds and runs them on every target
 ```
 
 Each folder is a layer with its own prefix on what it defines (`arena_`,
@@ -52,6 +58,10 @@ would be left out of `git archive`). The copy is never edited in place.
 
 #include "os/linux/os.cpp"   // exactly one backend, once per program
 ```
+
+A program that uses the network adds `net/net.h`, and once the backend
+next to its OS one (`net/linux/net.cpp` or `net/win32/net.cpp`, which needs
+`-lws2_32`).
 
 A DLL that lives in a 32-bit Windows program (a mod, a reverse-engineering
 tool) adds `hook/hook.h`, and once `os/win32/os.cpp`, `hook/win32/hook.cpp`
@@ -150,8 +160,7 @@ general API beats one shaped around today's caller. Once agreed, it goes in
 the right layer with checks in `tests/`, and `./build.sh` passes on every
 target. Bigger, optional pieces get their own folder.
 
-Considered and left out, until a second project needs them: `net/` (sockets;
-arcade's `src/net` is the starting point), matrices and quaternions, noise,
+Considered and left out, until a second project needs them: matrices and quaternions, noise,
 and a Godot shell (the node that forwards Godot's callbacks to plain game
 functions: iso and shooter each have their own, and too little of it is
 the same).
