@@ -73,6 +73,11 @@ b32 os_read_file(Arena *arena, const char *path, Str *out);
 // Creates or replaces the file. Replacing goes through a temporary file next
 // to it, so the file is either the old one or the new one, never half of it.
 b32 os_write_file(const char *path, const void *data, usize size);
+// The same, without waiting for the data to reach the disk: the file is still
+// whole or not there, but it survives this program crashing, not the machine
+// losing power. For files written often from a loop that must not stall: a
+// wait for the disk can take milliseconds, or seconds when it is busy.
+b32 os_write_file_unsynced(const char *path, const void *data, usize size);
 b32 os_file_exists(const char *path); // a file, not a folder
 b32 os_make_folder(const char *path); // and its parents; true when it already was one
 b32 os_delete_file(const char *path);

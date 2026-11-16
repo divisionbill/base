@@ -189,7 +189,9 @@ static b32 os_linux_write_all(int file, const void *data, usize size)
     return result;
 }
 
-b32 os_write_file(const char *path, const void *data, usize size)
+// sync: on disk before the rename, so a crash of the machine after it
+// cannot find the new name pointing at data that never arrived.
+static b32 os_linux_write_file(const char *path, const void *data, usize size, b32 sync)
 {
     char temporary[OS_LINUX_PATH_SIZE];
     int  length = snprintf(temporary, sizeof(temporary), "%s.tmp", path);
@@ -199,14 +201,26 @@ b32 os_write_file(const char *path, const void *data, usize size)
     int file = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
     if (file < 0)
         return 0;
-    // On disk before the rename: a crash after it must not find the new name
-    // pointing at data that never arrived.
-    b32 written = os_linux_write_all(file, data, size) && fsync(file) == 0;
+    b32 written = os_linux_write_all(file, data, size) && (!sync || fsync(file) == 0);
     b32 closed = close(file) == 0;
 
     b32 result = written && closed && rename(temporary, path) == 0;
     if (!result)
         unlink(temporary);
+
+    return result;
+}
+
+b32 os_write_file(const char *path, const void *data, usize size)
+{
+    b32 result = os_linux_write_file(path, data, size, 1);
+
+    return result;
+}
+
+b32 os_write_file_unsynced(const char *path, const void *data, usize size)
+{
+    b32 result = os_linux_write_file(path, data, size, 0);
 
     return result;
 }

@@ -98,6 +98,13 @@ static void test_files(Arena *arena, const char *root)
     CHECK(os_write_file(path.data, "", 0));
     CHECK(os_read_file(arena, path.data, &read) && read.size == 0 && read.data[0] == 0);
 
+    // Unsynced: the same file, created and replaced whole, no temporary left.
+    CHECK(os_write_file_unsynced(path.data, text.data, text.size));
+    CHECK(os_read_file(arena, path.data, &read) && read == text);
+    CHECK(os_write_file_unsynced(path.data, "short", 5));
+    CHECK(os_read_file(arena, path.data, &read) && read == STR("short"));
+    CHECK(!os_file_exists(temporary.data));
+
     // A failed read gives the arena back.
     usize used = arena->used;
     Str   missing = {};

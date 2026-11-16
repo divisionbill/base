@@ -224,7 +224,9 @@ b32 os_read_file(Arena *arena, const char *path, Str *out)
     return result;
 }
 
-b32 os_write_file(const char *path, const void *data, usize size)
+// sync: on disk before the rename, so a crash of the machine after it
+// cannot find the new name pointing at data that never arrived.
+static b32 os_win32_write_file(const char *path, const void *data, usize size, b32 sync)
 {
     WCHAR wide[OS_WIN32_PATH_SIZE];
     WCHAR temporary[OS_WIN32_PATH_SIZE + 4];
@@ -248,14 +250,27 @@ b32 os_write_file(const char *path, const void *data, usize size)
             break;
         done += wrote;
     }
-    // On disk before the rename: a crash after it must not find the new name
-    // pointing at data that never arrived.
-    b32 written = done == size && FlushFileBuffers(file);
+    b32 written = done == size && (!sync || FlushFileBuffers(file));
     CloseHandle(file);
 
-    b32 result = written && MoveFileExW(temporary, wide, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    DWORD flags = MOVEFILE_REPLACE_EXISTING | (sync ? MOVEFILE_WRITE_THROUGH : 0);
+    b32   result = written && MoveFileExW(temporary, wide, flags);
     if (!result)
         DeleteFileW(temporary);
+
+    return result;
+}
+
+b32 os_write_file(const char *path, const void *data, usize size)
+{
+    b32 result = os_win32_write_file(path, data, size, 1);
+
+    return result;
+}
+
+b32 os_write_file_unsynced(const char *path, const void *data, usize size)
+{
+    b32 result = os_win32_write_file(path, data, size, 0);
 
     return result;
 }
